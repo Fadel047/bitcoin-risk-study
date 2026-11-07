@@ -1,15 +1,12 @@
-
 from pathlib import Path
 from io import BytesIO
 from zipfile import ZipFile
 from concurrent.futures import ThreadPoolExecutor
-
 import pandas as pd
 import requests
 
 SYMBOL = "BTCUSDT"
 START, END = "2023-01", "2025-12"
-
 BASE_URL = f"https://data.binance.vision/data/spot/monthly/klines/{SYMBOL}/8h"
 OUTPUT = Path("data/raw/prices/BTCUSDT_spot_8h.csv")
 
@@ -34,13 +31,11 @@ def download(month):
 def main():
     months = pd.period_range(START, END, freq="M")
 
-    print(f"Downloading {SYMBOL} spot prices from {START} to {END}...")
 
     with ThreadPoolExecutor(max_workers=4) as executor:
         frames = list(executor.map(download, months.astype(str)))
 
     df = pd.concat(frames, ignore_index=True)
-
     open_time = pd.to_numeric(df["open_time"])
     timestamps_ms = open_time.where(open_time < 1e14, open_time / 1000)
 

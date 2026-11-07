@@ -12,8 +12,6 @@ from xgboost import XGBClassifier
 
 DATA = Path("data/processed/BTCUSDT_features_8h.csv")
 OUTPUT = Path("results/models")
-OUTPUT.mkdir(parents=True, exist_ok=True)
-
 TARGET = "crash_72h"
 HORIZON = pd.Timedelta(hours=72)
 TEST_WINDOW = pd.Timedelta(days=90)
@@ -55,6 +53,7 @@ def metrics(actual, probabilities):
 
 
 def main(regularized=False):
+    OUTPUT.mkdir(parents=True, exist_ok=True)
     prefix = "xgboost_regularized" if regularized else "xgboost"
     params = (dict(n_estimators=120, max_depth=1, min_child_weight=5, reg_lambda=5)
               if regularized else dict(n_estimators=200, max_depth=2))

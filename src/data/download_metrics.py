@@ -1,19 +1,15 @@
-
 from pathlib import Path
 from io import BytesIO
 from zipfile import ZipFile
 from concurrent.futures import ThreadPoolExecutor
-
 import pandas as pd
 import requests
 
 SYMBOL = "BTCUSDT"
 START, END = "2021-01-01", "2025-12-31"
-
 BASE_URL = f"https://data.binance.vision/data/futures/um/daily/metrics/{SYMBOL}"
 OUTPUT_DIR = Path("data/raw/metrics")
 DAILY_DIR = OUTPUT_DIR / "daily"
-DAILY_DIR.mkdir(parents=True, exist_ok=True)
 
 
 def download(date):
@@ -40,9 +36,9 @@ def download(date):
 
 
 def main():
+    DAILY_DIR.mkdir(parents=True, exist_ok=True)
     dates = pd.date_range(START, END)
 
-    print(f"Downloading {SYMBOL} metrics from {START} to {END}...")
 
     with ThreadPoolExecutor(max_workers=4) as executor:
         paths = list(executor.map(download, dates))

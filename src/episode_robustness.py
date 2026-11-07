@@ -71,7 +71,7 @@ def main():
     path.parent.mkdir(exist_ok=True)
     fig.savefig(path, dpi=150)
     plt.close(fig)
-    print(table.to_string(index=False))
+    print(f"Analyzed {len(table)} episodes; results saved to {OUTPUT}")
     print("AP gain by fold:", by_fold)
 
 

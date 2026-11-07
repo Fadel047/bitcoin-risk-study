@@ -1,4 +1,3 @@
-
 from pathlib import Path
 import numpy as np
 import pandas as pd
@@ -14,9 +13,7 @@ OUTPUT = Path("data/processed/BTCUSDT_positioning_8h.csv")
 def main():
     df = pd.read_csv(INPUT, parse_dates=["create_time"])
     df = df.set_index("create_time").sort_index()
-
     df = df.loc[START:END].drop(columns="symbol")
-
     data = df.resample("8h", label="right", closed="left").last()
 
     counts = df["sum_open_interest"].resample(
@@ -24,15 +21,11 @@ def main():
     ).count()
 
     data = data.where(counts >= 90)
-
     oi = data["sum_open_interest"]
-
     data["oi_change_24h"] = oi.pct_change(3, fill_method=None)
     data["oi_change_3d"] = oi.pct_change(9, fill_method=None)
-
     rolling_mean = oi.rolling(90, min_periods=60).mean()
     rolling_std = oi.rolling(90, min_periods=60).std()
-
     data["oi_zscore"] = (oi - rolling_mean) / rolling_std
 
     data["top_trader_ratio"] = np.log(

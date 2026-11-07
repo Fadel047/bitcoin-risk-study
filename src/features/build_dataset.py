@@ -1,4 +1,3 @@
-
 from pathlib import Path
 
 import numpy as np
@@ -46,13 +45,7 @@ def main():
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     df.to_csv(OUTPUT, index=False)
 
-    events = int(df["crash_5pct"].sum())
-    valid = df["crash_5pct"].count()
-
-    print(f"Observations: {len(df):,}")
-    print(f"Crash events: {events}")
-    print(f"Crash frequency: {events / valid:.2%}")
-    print(f"Saved to {OUTPUT}")
+    print(f"Saved {len(df):,} observations to {OUTPUT}")
 
 
 if __name__ == "__main__":
