@@ -5,3 +5,8 @@ __pycache__/
 *.pyc
 /data/
 /results/
+__pycache__/
+*.pyc
+.venv/
+data/
+results/
