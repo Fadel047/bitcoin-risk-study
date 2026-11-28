@@ -12,8 +12,7 @@ from .hourly_market_data import (
     HAR,
     PRICE,
     hourly_variance_features,
-    spot_price_features,
-)
+    spot_price_features)
 
 VALIDATION_QUARTERS = pd.date_range("2026-01-01", "2026-07-01", freq="QS", tz="UTC")
 VARIANCE_MODELS = ("EWMA", "HAR", "HAR + price")
@@ -33,12 +32,19 @@ def build_volatility_features(prices):
     return data.replace([np.inf, -np.inf], np.nan).dropna(subset=PRICE + ["target", "ewma"])
 
 
+def fit_log_variance(train, columns, model, target="target"):
+    """Fit a model on log variance and estimate its back-transform correction."""
+    features = train[columns]
+    log_target = np.log(train[target].clip(lower=EPS))
+    model.fit(features, log_target)
+    correction = np.exp(log_target - model.predict(features)).mean()
+    return model, correction
+
+
 def predict_variance(train, test, columns, target="target"):
     """Fit a log-variance ridge model and return forecasts in variance units."""
-    log_target = np.log(train[target].clip(lower=EPS))
     model = make_pipeline(StandardScaler(), Ridge(alpha=100))
-    model.fit(train[columns], log_target)
-    correction = np.exp(log_target - model.predict(train[columns])).mean()
+    model, correction = fit_log_variance(train, columns, model, target)
     return np.exp(model.predict(test[columns])) * correction
 
 
