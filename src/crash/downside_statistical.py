@@ -65,10 +65,11 @@ def predict(data, quarters, configurations):
 
 def scores(predictions):
     y = predictions.actual
+    two_classes = y.nunique() == 2
     return pd.DataFrame([{
         "model": name, "n": len(y), "event_rate": y.mean(),
-        "average_precision": average_precision_score(y, predictions[name]),
+        "average_precision": average_precision_score(y, predictions[name]) if two_classes else np.nan,
         "brier": brier_score_loss(y, predictions[name]),
-        "log_loss": log_loss(y, predictions[name]),
-        "roc_auc": roc_auc_score(y, predictions[name]),
+        "log_loss": log_loss(y, predictions[name], labels=[0, 1]),
+        "roc_auc": roc_auc_score(y, predictions[name]) if two_classes else np.nan,
     } for name in predictions.columns if name != "actual"])

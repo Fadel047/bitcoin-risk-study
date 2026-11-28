@@ -6,4 +6,3 @@ __pycache__/
 *.pyc
 /data/
 /results/
-/bitcoin-volatility-ml-training.patch

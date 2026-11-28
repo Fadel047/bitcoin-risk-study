@@ -8,18 +8,11 @@ import numpy as np
 import pandas as pd
 
 from src.hourly_market_data import HAR, ROOT, hourly_variance_features, load_hourly_prices
+from src.results import write_results
 from src.volatility import volatility_baseline, volatility_forecast
 
 RESULTS = ROOT / "results"
 VOLATILITY_ML_RESULTS = RESULTS / "volatility_ml"
-
-
-def write_results(folder, predictions, **summaries):
-    """Write timestamped predictions and their summary tables."""
-    folder.mkdir(parents=True, exist_ok=True)
-    predictions.to_csv(folder / "predictions.csv")
-    for name, table in summaries.items():
-        table.to_csv(folder / f"{name}.csv", index=False)
 
 
 def run_volatility():
