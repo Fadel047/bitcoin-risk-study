@@ -7,11 +7,12 @@ import pandas as pd
 from xgboost import XGBRegressor
 
 from .hourly_market_data import HAR, PRICE
-from .volatility_forecast import VALIDATION_QUARTERS, fit_log_variance, predict_variance, qlike_loss
-from .volatility_gru import fit_gru, predict_gru
+from .volatility_forecast import (
+    HORIZON, VALIDATION_QUARTERS, fit_log_variance, predict_variance,
+    qlike_loss, quarterly_folds,
+)
 
 
-HORIZON = pd.Timedelta(hours=24)
 
 def fit_xgboost(
     train, *, max_depth=2, n_estimators=100, columns=HAR):
@@ -31,17 +32,6 @@ def fit_xgboost(
         random_state=42,)
 
     return fit_log_variance(train, columns, model)
-
-def quarterly_folds(data, quarters):
-    """Split each quarter from training targets that finished before it started."""
-    for start in quarters:
-        end = start + pd.DateOffset(months=3)
-        train = data.loc[data.index + HORIZON < start]
-        test = data.loc[(data.index >= start) & (data.index < end)]
-        if train.empty or test.empty:
-            raise ValueError(f"Incomplete fold at {start.date()}")
-        yield start, train, test
-
 
 def predict_xgboost(train, test, *, max_depth, n_estimators, columns=HAR):
     """Fit XGBoost and return forecasts in variance units."""
@@ -102,18 +92,20 @@ def summarize_xgboost(predictions):
 
 def forecast_ml_2026(data, *, max_depth, n_estimators, hidden_size, epochs):
     """Compare volatility-only and price-enriched models."""
+    from .volatility_neural import fit_network, predict_network
+
     predictions = []
 
     price_columns = list(dict.fromkeys([*HAR, *PRICE]))
     extra_columns = [column for column in PRICE if column not in HAR]
 
     for start, train, test in quarterly_folds(data, VALIDATION_QUARTERS):
-        gru, correction = fit_gru(
+        gru, correction = fit_network(
             train,
             hidden_size=hidden_size,
             epochs=epochs,)
 
-        gru_price, price_correction = fit_gru(
+        gru_price, price_correction = fit_network(
             train,
             hidden_size=hidden_size,
             epochs=epochs,
@@ -138,9 +130,9 @@ def forecast_ml_2026(data, *, max_depth, n_estimators, hidden_size, epochs):
                 n_estimators=n_estimators,
                 columns=price_columns,),
 
-            "GRU": predict_gru(gru, correction, test),
+            "GRU": predict_network(gru, correction, test),
 
-            "GRU + price": predict_gru(
+            "GRU + price": predict_network(
                 gru_price, price_correction, test),
 
             "quarter": f"{start.year}Q{start.quarter}",
@@ -176,6 +168,8 @@ def summarize_ml(predictions):
 
 def evaluate_gru_seeds(data, *, hidden_size=8, epochs=20):
     """Assess price-enriched GRU sensitivity to random initialization."""
+    from .volatility_neural import fit_network, predict_network
+
     seeds = (42, 123, 456, 789, 2026)
     extra_columns = [column for column in PRICE if column not in HAR]
     folds = list(quarterly_folds(data, VALIDATION_QUARTERS))
@@ -184,19 +178,19 @@ def evaluate_gru_seeds(data, *, hidden_size=8, epochs=20):
     for start, train, test in folds:
         result = pd.DataFrame({
             "actual": test.target,
-            "HAR + price": predict_variance(train, test, PRICE),
+            "HAR + price": predict_variance(train, test, list(dict.fromkeys([*HAR, *PRICE]))),
             "quarter": f"{start.year}Q{start.quarter}",
         })
 
         for seed in seeds:
-            model, correction = fit_gru(
+            model, correction = fit_network(
                 train,
                 hidden_size=hidden_size,
                 epochs=epochs,
                 seed=seed,
                 extra_columns=extra_columns,
             )
-            result[f"GRU_{seed}"] = predict_gru(
+            result[f"GRU_{seed}"] = predict_network(
                 model, correction, test
             )
 

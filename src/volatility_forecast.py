@@ -14,6 +14,7 @@ from .hourly_market_data import (
     hourly_variance_features,
     spot_price_features)
 
+HORIZON = pd.Timedelta(hours=24)
 VALIDATION_QUARTERS = pd.date_range("2026-01-01", "2026-07-01", freq="QS", tz="UTC")
 VARIANCE_MODELS = ("EWMA", "HAR", "HAR + price")
 VARIANCE_COMPARISONS = (("HAR", "EWMA"), ("HAR + price", "HAR"))
@@ -48,16 +49,21 @@ def predict_variance(train, test, columns, target="target"):
     return np.exp(model.predict(test[columns])) * correction
 
 
+def quarterly_folds(data, quarters):
+    """Split each quarter from training targets that finished before it started."""
+    for start in quarters:
+        end = start + pd.DateOffset(months=3)
+        train = data.loc[data.index + HORIZON < start]
+        test = data.loc[(data.index >= start) & (data.index < end)]
+        if train.empty or test.empty:
+            raise ValueError(f"Incomplete fold at {start.date()}")
+        yield start, train, test
+
+
 def forecast_2026(data):
     """Generate expanding-window forecasts for the three 2026 test quarters."""
     predictions = []
-    for start in VALIDATION_QUARTERS:
-        end = start + pd.DateOffset(months=3)
-        train = data.loc[data.index + pd.Timedelta(hours=24) < start]
-        test = data.loc[(data.index >= start) & (data.index < end)]
-        if train.empty or test.empty:
-            raise ValueError("Incomplete validation fold")
-
+    for start, train, test in quarterly_folds(data, VALIDATION_QUARTERS):
         result = pd.DataFrame({"actual": test.target, "EWMA": test.ewma})
         for name, columns in (("HAR", HAR), ("HAR + price", PRICE)):
             result[name] = predict_variance(train, test, columns)

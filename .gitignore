@@ -2,11 +2,8 @@
 .venv/
 __pycache__/
 .ipynb_checkpoints/
+.pytest_cache/
 *.pyc
 /data/
 /results/
-__pycache__/
-*.pyc
-.venv/
-data/
-results/
+/bitcoin-volatility-ml-training.patch

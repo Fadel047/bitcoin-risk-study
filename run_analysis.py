@@ -57,17 +57,17 @@ def run_gru_training():
     """Fit a small GRU with fixed settings on targets available before 2026."""
     from torch import set_num_threads
 
-    from src.volatility_gru import build_gru_features, fit_gru, predict_gru
+    from src.volatility_neural import build_neural_features, fit_network, predict_network
 
     set_num_threads(1)
     cutoff = volatility_forecast.VALIDATION_QUARTERS[0]
     horizon = timedelta(hours=24)
     last_month = (cutoff - horizon).strftime("%Y-%m")
-    data = build_gru_features(load_hourly_prices(last_month))
+    data = build_neural_features(load_hourly_prices(last_month))
     train = data.loc[data.index + horizon < cutoff]
-    model, correction = fit_gru(train)
+    model, correction = fit_network(train)
 
-    forecast = predict_gru(model, correction, train)
+    forecast = predict_network(model, correction, train)
     train_qlike = volatility_forecast.qlike_loss(train.target, forecast).mean()
     last_target_end = train.index[-1] + horizon
     print(
@@ -80,12 +80,12 @@ def run_gru_tuning():
     """Tune the GRU on development quarters and save the ranked settings."""
     from torch import set_num_threads
 
-    from src.volatility_gru import build_gru_features, tune_gru
+    from src.volatility_neural import build_neural_features, tune_gru
 
     set_num_threads(1)
     cutoff = volatility_forecast.VALIDATION_QUARTERS[0]
     last_month = (cutoff - timedelta(hours=24)).strftime("%Y-%m")
-    data = build_gru_features(load_hourly_prices(last_month))
+    data = build_neural_features(load_hourly_prices(last_month))
     tuning = tune_gru(data)
 
     VOLATILITY_ML_RESULTS.mkdir(parents=True, exist_ok=True)
@@ -110,19 +110,15 @@ def run_gru_robustness():
     """Evaluate GRU forecast sensitivity to random seeds."""
     from torch import set_num_threads
 
-    from src.volatility_gru import build_gru_features
+    from src.volatility_neural import build_neural_features
     from src.volatility_ml import (
         evaluate_gru_seeds,
         summarize_gru_seeds,)
 
     set_num_threads(1)
 
-    #data = build_gru_features(load_hourly_prices())
-    #predictions = evaluate_gru_seeds(data)
-    predictions = pd.read_csv(
-    VOLATILITY_ML_RESULTS / "gru_robustness" / "predictions.csv",
-    index_col=0,
-    parse_dates=True,)
+    data = build_neural_features(load_hourly_prices())
+    predictions = evaluate_gru_seeds(data)
     metrics = summarize_gru_seeds(predictions)
 
     comparisons = tuple(
@@ -178,7 +174,7 @@ def run_volatility_ml():
     """Compare HAR, XGBoost and GRU on the 2026 quarters."""
     from torch import set_num_threads
 
-    from src.volatility_gru import build_gru_features
+    from src.volatility_neural import build_neural_features
     from src.volatility_ml import forecast_ml_2026, summarize_ml
 
     set_num_threads(1)
@@ -195,7 +191,7 @@ def run_volatility_ml():
     best_xgb = xgb_tuning.loc[xgb_tuning["qlike"].idxmin()]
     best_gru = gru_tuning.loc[gru_tuning["qlike"].idxmin()]
 
-    data = build_gru_features(load_hourly_prices())
+    data = build_neural_features(load_hourly_prices())
 
     predictions = forecast_ml_2026(
         data,
@@ -303,6 +299,172 @@ def run_horizon_comparison():
     print(metrics.round(4).to_string(index=False))
 
 
+def run_neural_tuning():
+    """Tune price-enriched neural architectures."""
+
+    from torch import set_num_threads
+
+    from src.volatility_neural import build_neural_features, tune_neural
+
+    set_num_threads(1)
+
+    cutoff = volatility_forecast.VALIDATION_QUARTERS[0]
+    last_month = (cutoff - timedelta(hours=24)).strftime("%Y-%m")
+
+    data = build_neural_features(load_hourly_prices(last_month))
+    tuning = tune_neural(data)
+
+    folder = VOLATILITY_ML_RESULTS / "neural"
+    folder.mkdir(parents=True, exist_ok=True)
+
+    tuning.to_csv(folder / "tuning.csv", index=False)
+
+    print(tuning.round(6).to_string(index=False))
+
+
+def run_neural_comparison():
+    """Compare tuned neural architectures across random seeds."""
+
+    from torch import set_num_threads
+
+    from src.volatility_neural import (
+        ARCHITECTURES,
+        build_neural_features,
+        evaluate_neural,
+        summarize_neural,
+        summarize_neural_robustness,
+    )
+
+    set_num_threads(1)
+
+    folder = VOLATILITY_ML_RESULTS / "neural"
+    tuning_path = folder / "tuning.csv"
+
+    if not tuning_path.is_file():
+        raise SystemExit("Missing neural tuning results.")
+
+    tuning = pd.read_csv(tuning_path)
+    data = build_neural_features(load_hourly_prices())
+
+    predictions = evaluate_neural(data, tuning)
+
+    metrics = summarize_neural(predictions)
+    robustness = summarize_neural_robustness(predictions)
+
+    comparisons = tuple(
+        (f"{model} Ensemble", "HAR + price")
+        for model in ARCHITECTURES
+    ) + tuple(
+        (f"{model} Ensemble", "GRU Ensemble")
+        for model in ARCHITECTURES
+        if model != "GRU"
+    )
+
+    comparisons += (("TCN Ensemble", "MLP Ensemble"),)
+    intervals = volatility_forecast.weekly_qlike_intervals(
+        predictions, comparisons)
+
+    write_results(
+        folder,
+        predictions,
+        metrics=metrics,
+        robustness=robustness,
+        uncertainty=intervals,
+    )
+
+    print(robustness.round(6).to_string(index=False))
+    print(intervals.round(6).to_string(index=False))
+
+
+def run_neural_experiments_tuning():
+    """Tune alternative feature and loss configurations."""
+
+    from torch import set_num_threads
+
+    from src.volatility_neural import build_neural_features
+    from src.volatility_neural_experiments import tune_experiments
+
+    set_num_threads(1)
+
+    cutoff = volatility_forecast.VALIDATION_QUARTERS[0]
+    last_month = (cutoff - timedelta(hours=24)).strftime("%Y-%m")
+
+    data = build_neural_features(load_hourly_prices(last_month))
+
+    tuning = tune_experiments(data)
+
+    folder = VOLATILITY_ML_RESULTS / "neural_experiments"
+    folder.mkdir(parents=True, exist_ok=True)
+
+    tuning.to_csv(folder / "tuning.csv", index=False)
+
+    best = tuning.groupby(
+        ["model", "variant"], as_index=False
+    ).first()
+
+    print(best.round(6).to_string(index=False))
+
+
+def run_neural_experiments():
+    """Compare feature and loss configurations."""
+
+    from torch import set_num_threads
+
+    from src.volatility_neural import build_neural_features
+    from src.volatility_neural_experiments import (
+        evaluate_experiments,
+        summarize_experiments,
+        experiment_comparisons,
+    )
+
+    set_num_threads(1)
+
+    folder = VOLATILITY_ML_RESULTS / "neural_experiments"
+    tuning_path = folder / "tuning.csv"
+
+    reference_path = (
+        VOLATILITY_ML_RESULTS / "neural" / "predictions.csv"
+    )
+
+    if not tuning_path.is_file() or not reference_path.is_file():
+        raise SystemExit("Missing neural experiment inputs")
+
+    tuning = pd.read_csv(tuning_path)
+
+    reference = pd.read_csv(
+        reference_path,
+        index_col=0,
+        parse_dates=True,
+    ).sort_index()
+
+    data = build_neural_features(load_hourly_prices())
+
+    predictions = evaluate_experiments(
+        data, tuning, reference
+    )
+
+    metrics = summarize_experiments(predictions)
+
+    intervals = volatility_forecast.weekly_qlike_intervals(
+        predictions,
+        experiment_comparisons(),
+    )
+
+    write_results(
+        folder,
+        predictions,
+        metrics=metrics,
+        uncertainty=intervals,
+    )
+
+    summary = metrics.loc[metrics.period == "all"].sort_values(
+        "qlike"
+    )
+
+    print(summary.round(6).to_string(index=False))
+    print(intervals.round(6).to_string(index=False))
+
+
 def main():
     """Select one analysis from the command line."""
     analyses = {
@@ -315,6 +477,10 @@ def main():
         "horizons": run_horizon_comparison,
         "tune-gru": run_gru_tuning,
         "gru-robustness": run_gru_robustness,
+        "tune-neural": run_neural_tuning,
+        "neural-comparison": run_neural_comparison,
+        "tune-neural-experiments": run_neural_experiments_tuning,
+        "neural-experiments": run_neural_experiments,
     }
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
