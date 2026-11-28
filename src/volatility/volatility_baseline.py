@@ -3,7 +3,7 @@
 import numpy as np
 import pandas as pd
 
-from .hourly_market_data import EPS, HAR, PRICE, ROOT, spot_price_features
+from ..hourly_market_data import EPS, HAR, PRICE, ROOT, spot_price_features
 from .volatility_forecast import predict_variance, qlike_loss
 
 POSITION = ["oi_change_1d", "oi_zscore", "oi_intrabar_vol", "taker_mean", "top_position"]

@@ -6,13 +6,13 @@ import numpy as np
 import pandas as pd
 
 from src.hourly_market_data import PRICE
-from src.volatility_baseline import (
+from src.volatility.volatility_baseline import (
     POSITION,
     build_baseline_dataset,
     forecast_development,
     load_development_inputs,
 )
-from src.volatility_forecast import qlike_loss
+from src.volatility.volatility_forecast import qlike_loss
 
 
 class DataTests(unittest.TestCase):

@@ -6,13 +6,13 @@ import pandas as pd
 import pytest
 import torch
 
-from src.volatility_neural import (
+from src.volatility.volatility_neural import (
     DAILY_VARIANCE_LAGS,
     fit_network,
     predict_network,
     qlike_training_loss,
 )
-from src.volatility_neural import ARCHITECTURES
+from src.volatility.volatility_neural import ARCHITECTURES
 
 
 @pytest.fixture

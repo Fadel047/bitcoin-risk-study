@@ -41,7 +41,18 @@ python run_analysis.py tune-neural-experiments
 python run_analysis.py neural-experiments
 ```
 
-The last command reuses the saved neural comparison predictions for MSE + price. Run the commands in order. `python run_analysis.py --help` lists the retained historical and exploratory downside commands. The XGBoost/GRU comparison uses `tune-xgboost`, `tune-gru`, then `volatility-ml`.
+The last command reuses the saved neural comparison predictions for MSE + price. Run the commands in order. `python run_analysis.py --help` lists the retained volatility commands. The XGBoost/GRU comparison uses `tune-xgboost`, `tune-gru`, then `volatility-ml`.
+
+The downside study is run separately:
+
+```bash
+python run_crash_analysis.py horizons
+python run_crash_analysis.py downside
+python run_crash_analysis.py statistical
+python run_crash_analysis.py ml
+```
+
+Model logic lives in `src/volatility/` and `src/crash/`; root scripts handle analysis orchestration and result output. Shared market data utilities remain in `src/hourly_market_data.py`.
 
 ## References
 

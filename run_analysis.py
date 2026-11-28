@@ -1,4 +1,4 @@
-"""Run the volatility study and its exploratory downside analyses."""
+"""Run the volatility study."""
 
 import argparse
 import json
@@ -7,8 +7,8 @@ from datetime import timedelta
 import numpy as np
 import pandas as pd
 
-from src import downside_experiments, downside_risk, volatility_baseline, volatility_forecast
 from src.hourly_market_data import HAR, ROOT, hourly_variance_features, load_hourly_prices
+from src.volatility import volatility_baseline, volatility_forecast
 
 RESULTS = ROOT / "results"
 VOLATILITY_ML_RESULTS = RESULTS / "volatility_ml"
@@ -36,7 +36,7 @@ def run_volatility():
 
 def run_xgboost_training():
     """Fit XGBoost with fixed settings on targets available before 2026."""
-    from src.volatility_ml import fit_xgboost
+    from src.volatility.volatility_ml import fit_xgboost
 
     cutoff = volatility_forecast.VALIDATION_QUARTERS[0]
     horizon = timedelta(hours=24)
@@ -57,7 +57,7 @@ def run_gru_training():
     """Fit a small GRU with fixed settings on targets available before 2026."""
     from torch import set_num_threads
 
-    from src.volatility_neural import build_neural_features, fit_network, predict_network
+    from src.volatility.volatility_neural import build_neural_features, fit_network, predict_network
 
     set_num_threads(1)
     cutoff = volatility_forecast.VALIDATION_QUARTERS[0]
@@ -80,7 +80,7 @@ def run_gru_tuning():
     """Tune the GRU on development quarters and save the ranked settings."""
     from torch import set_num_threads
 
-    from src.volatility_neural import build_neural_features, tune_gru
+    from src.volatility.volatility_neural import build_neural_features, tune_gru
 
     set_num_threads(1)
     cutoff = volatility_forecast.VALIDATION_QUARTERS[0]
@@ -94,7 +94,7 @@ def run_gru_tuning():
 
 def run_xgboost_tuning():
     """Tune XGBoost on the 2024–2025 quarters and save the ranked settings."""
-    from src.volatility_ml import tune_xgboost
+    from src.volatility.volatility_ml import tune_xgboost
 
     cutoff = volatility_forecast.VALIDATION_QUARTERS[0]
     last_month = (cutoff - timedelta(hours=24)).strftime("%Y-%m")
@@ -110,8 +110,8 @@ def run_gru_robustness():
     """Evaluate GRU forecast sensitivity to random seeds."""
     from torch import set_num_threads
 
-    from src.volatility_neural import build_neural_features
-    from src.volatility_ml import (
+    from src.volatility.volatility_neural import build_neural_features
+    from src.volatility.volatility_ml import (
         evaluate_gru_seeds,
         summarize_gru_seeds,)
 
@@ -174,8 +174,8 @@ def run_volatility_ml():
     """Compare HAR, XGBoost and GRU on the 2026 quarters."""
     from torch import set_num_threads
 
-    from src.volatility_neural import build_neural_features
-    from src.volatility_ml import forecast_ml_2026, summarize_ml
+    from src.volatility.volatility_neural import build_neural_features
+    from src.volatility.volatility_ml import forecast_ml_2026, summarize_ml
 
     set_num_threads(1)
 
@@ -257,54 +257,12 @@ def run_development(use_hourly):
     print(summary.pivot(index="model", columns="period", values="qlike").round(3).to_string())
 
 
-def run_downside():
-    """Run the 72-hour logistic forecasts and test the variance-based extension."""
-    prices = load_hourly_prices()
-    metrics = downside_risk.load_positioning_metrics()
-    data = downside_risk.build_downside_features(prices, metrics)
-    direct = downside_risk.forecast_direct_downside(data)
-    direct_metrics = downside_risk.summarize_direct_downside(direct)
-    positioning_intervals = downside_risk.downside_score_intervals(
-        direct.loc["2026"], "Price", "Price + positioning"
-    ).rename(columns={"difference": "positioning_minus_price"})
-
-    variance = downside_experiments.forecast_72h_variance(prices)
-    extension = downside_experiments.forecast_downside_from_variance(variance, direct)
-    extension_metrics = downside_experiments.summarize_variance_extension(extension)
-    blend_intervals = downside_risk.downside_score_intervals(
-        extension, "Direct logistic", "Direct + HAR"
-    ).rename(columns={"difference": "blend_minus_direct"})
-
-    write_results(
-        RESULTS / "downside",
-        direct,
-        metrics=direct_metrics,
-        uncertainty_2026=positioning_intervals,
-    )
-    write_results(
-        RESULTS / "volatility_to_downside",
-        extension,
-        metrics=extension_metrics,
-        uncertainty_2026=blend_intervals,
-    )
-    print(direct_metrics.round(4).to_string(index=False))
-    print()
-    print(extension_metrics.round(4).to_string(index=False, na_rep="-"))
-
-
-def run_horizon_comparison():
-    """Compare four downside horizons at the same evaluation timestamps."""
-    predictions, metrics = downside_experiments.compare_downside_horizons(load_hourly_prices())
-    write_results(RESULTS / "horizon_comparison", predictions, metrics=metrics)
-    print(metrics.round(4).to_string(index=False))
-
-
 def run_neural_tuning():
     """Tune price-enriched neural architectures."""
 
     from torch import set_num_threads
 
-    from src.volatility_neural import build_neural_features, tune_neural
+    from src.volatility.volatility_neural import build_neural_features, tune_neural
 
     set_num_threads(1)
 
@@ -327,7 +285,7 @@ def run_neural_comparison():
 
     from torch import set_num_threads
 
-    from src.volatility_neural import (
+    from src.volatility.volatility_neural import (
         ARCHITECTURES,
         build_neural_features,
         evaluate_neural,
@@ -381,8 +339,8 @@ def run_neural_experiments_tuning():
 
     from torch import set_num_threads
 
-    from src.volatility_neural import build_neural_features
-    from src.volatility_neural_experiments import tune_experiments
+    from src.volatility.volatility_neural import build_neural_features
+    from src.volatility.volatility_neural_experiments import tune_experiments
 
     set_num_threads(1)
 
@@ -410,8 +368,8 @@ def run_neural_experiments():
 
     from torch import set_num_threads
 
-    from src.volatility_neural import build_neural_features
-    from src.volatility_neural_experiments import (
+    from src.volatility.volatility_neural import build_neural_features
+    from src.volatility.volatility_neural_experiments import (
         evaluate_experiments,
         summarize_experiments,
         experiment_comparisons,
@@ -473,8 +431,6 @@ def main():
         "train-gru": run_gru_training,
         "tune-xgboost": run_xgboost_tuning,
         "volatility-ml": run_volatility_ml,
-        "downside": run_downside,
-        "horizons": run_horizon_comparison,
         "tune-gru": run_gru_tuning,
         "gru-robustness": run_gru_robustness,
         "tune-neural": run_neural_tuning,

@@ -8,8 +8,8 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
 from .downside_risk import BARRIER_RATIO, DOWNSIDE_HOURS, RESEARCH_QUARTERS, future_hourly_low
-from .hourly_market_data import EPS, FORECAST_HOURS, HAR, hourly_variance_features
-from .volatility_forecast import VALIDATION_QUARTERS, predict_variance, qlike_loss
+from ..hourly_market_data import EPS, FORECAST_HOURS, HAR, hourly_variance_features
+from ..volatility.volatility_forecast import VALIDATION_QUARTERS, predict_variance, qlike_loss
 
 HORIZONS = (8, 24, 72, 168)
 DOWNSIDE_WINDOW = pd.Timedelta(hours=DOWNSIDE_HOURS)

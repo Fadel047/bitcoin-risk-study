@@ -6,7 +6,7 @@ from sklearn.linear_model import Ridge
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-from .hourly_market_data import (
+from ..hourly_market_data import (
     EPS,
     FORECAST_HOURS,
     HAR,

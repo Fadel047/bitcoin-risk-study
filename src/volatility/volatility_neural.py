@@ -7,7 +7,7 @@ import pandas as pd
 import torch
 from torch import nn
 
-from .hourly_market_data import EPS, HAR, PRICE, hourly_variance_features
+from ..hourly_market_data import EPS, HAR, PRICE, hourly_variance_features
 from .volatility_forecast import (
     HORIZON, quarterly_folds,
     VALIDATION_QUARTERS, build_volatility_features, predict_variance, qlike_loss,

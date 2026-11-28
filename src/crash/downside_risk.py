@@ -13,8 +13,8 @@ from sklearn.metrics import average_precision_score
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-from .hourly_market_data import HAR, PRICE, ROOT, cache_archive, hourly_variance_features
-from .volatility_baseline import POSITION, build_baseline_dataset
+from ..hourly_market_data import HAR, PRICE, ROOT, cache_archive, hourly_variance_features
+from ..volatility.volatility_baseline import POSITION, build_baseline_dataset
 
 DOWNSIDE_HOURS = 72
 BARRIER_RATIO = 0.95

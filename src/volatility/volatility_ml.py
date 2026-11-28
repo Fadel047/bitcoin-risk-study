@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 from xgboost import XGBRegressor
 
-from .hourly_market_data import HAR, PRICE
+from ..hourly_market_data import HAR, PRICE
 from .volatility_forecast import (
     HORIZON, VALIDATION_QUARTERS, fit_log_variance, predict_variance,
     qlike_loss, quarterly_folds,
